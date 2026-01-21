@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>translator.html（EN通訳MVP：コーナー案内・在庫・クレカ）</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; margin: 16px; }
+    h1 { font-size: 18px; margin: 0 0 12px; line-height: 1.35; }
+    .small { font-size: 12px; color:#555; }
+    .box { border: 1px solid #ddd; border-radius: 12px; padding: 12px; margin: 10px 0; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    textarea { width: 100%; min-height: 90px; padding: 10px; border-radius: 10px; border: 1px solid #ccc; }
+    input { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #ccc; }
+    button { padding: 10px 12px; border: 0; border-radius: 12px; background: #111; color: #fff; font-weight: 600; cursor: pointer; }
+    button.secondary { background:#f2f2f2; color:#111; border:1px solid #ddd; }
+    button.danger { background:#b00020; }
+    .pill {
+      display:inline-block; padding:6px 10px; border-radius:999px;
+      background:#f2f2f2; border:1px solid #ddd; margin:4px 4px 0 0;
+      user-select: none; cursor: pointer;
+    }
+    .out { white-space: pre-wrap; }
+    .grid2 { display:grid; grid-template-columns: 1fr; gap:10px; }
+    @media (min-width: 700px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+    .hint { background: #fff8e1; border: 1px solid #ffe082; }
+    .muted { color:#777; }
+  </style>
+</head>
+<body>
+  <h1>EN通訳MVP（店員=日本語で話す／コーナー案内／在庫（断定しない）／支払い=クレカ）</h1>
+
+  <div class="box hint">
+    <div class="small">
+      PoC用：OpenAI APIキーをここに貼り付けます（本番は<strong>端末にキーを置かない</strong>構成にしてください）。
+    </div>
+    <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <div class="row" style="margin-top:10px;">
+      <button id="btnClearKey" class="secondary">🔒 キー欄をクリア</button>
+      <span class="small muted">※キーはこのページ内でのみ使用。保存はしません。</span>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <!-- Customer -->
+    <div class="box">
+      <div class="small"><strong>Customer (English)</strong> — お客さまの英語（話した内容を入力）</div>
+      <textarea id="customerEn" placeholder="e.g., Where is the shampoo? / Do you have this? / Can I pay by credit card?"></textarea>
+
+      <div class="row" style="margin-top:10px;">
+        <button id="btnEnMic" class="secondary">🎤 英語を音声入力（iPhoneのキーボードマイク）</button>
+        <button id="btnRun1">➡️ 日本語理解＋英語返答案を生成</button>
+      </div>
+
+      <div class="small" style="margin-top:10px;">よくある質問（英語）</div>
+      <div>
+        <span class="pill" data-ins="Where is the ___?">Where is the ___?</span>
+        <span class="pill" data-ins="Do you have this?">Do you have this?</span>
+        <span class="pill" data-ins="Can I pay by credit card?">Can I pay by credit card?</span>
+        <span class="pill" data-ins="I’m looking for ___.">I’m looking for ___.</span>
+        <span class="pill" data-ins="Which section is ___ in?">Which section is ___ in?</span>
+      </div>
+
+      <div class="small" style="margin-top:10px;">コーナー名を英語で入れたいとき（補助）</div>
+      <div>
+        <span class="pill" data-ins="Beverages">Beverages</span>
+        <span class="pill" data-ins="Food">Food</span>
+        <span class="pill" data-ins="Daily necessities">Daily necessities</span>
+        <span class="pill" data-ins="Cosmetics">Cosmetics</span>
+        <span class="pill" data-ins="Electronics">Electronics</span>
+        <span class="pill" data-ins="Stationery">Stationery</span>
+        <span class="pill" data-ins="Pharmacy">Pharmacy</span>
+        <span class="pill" data-ins="Frozen food">Frozen food</span>
+        <span class="pill" data-ins="Snacks">Snacks</span>
+        <span class="pill" data-ins="Alcohol">Alcohol</span>
+      </div>
+    </div>
+
+    <!-- Staff -->
+    <div class="box">
+      <div class="small"><strong>Staff (Japanese)</strong> — 店員の返答（日本語で話した内容を入力）</div>
+      <textarea id="staffJa" placeholder="例：シャンプーは日用品コーナーです。ご案内します。"></textarea>
+
+      <div class="row" style="margin-top:10px;">
+        <button id="btnJaMic" class="secondary">🎤 日本語を音声入力（iPhoneのキーボードマイク）</button>
+        <button id="btnRun2">➡️ 英語接客文にする（読み上げも）</button>
+        <button id="btnSpeak" class="secondary">🔊 英語を読み上げ</button>
+      </div>
+
+      <div class="small" style="margin-top:10px;">定型（日本語）</div>
+      <div>
+        <span class="pill" data-ins-ja="ご案内します。">ご案内します</span>
+        <span class="pill" data-ins-ja="在庫を確認します。少々お待ちください。">在庫を確認します</span>
+        <span class="pill" data-ins-ja="クレジットカードが使えます。レジでお支払いください。">クレカOK</span>
+        <span class="pill" data-ins-ja="写真か商品名を見せてください。">写真/商品名</span>
+        <span class="pill" data-ins-ja="色やサイズはどれですか？">色/サイズ確認</span>
+      </div>
+
+      <div class="small" style="margin-top:10px;">売場案内（コーナー）— 1タップで日本語文を入れる</div>
+      <div>
+        <span class="pill" data-ins-ja="飲料コーナーです。ご案内します。">飲料</span>
+        <span class="pill" data-ins-ja="食品コーナーです。ご案内します。">食品</span>
+        <span class="pill" data-ins-ja="日用品コーナーです。ご案内します。">日用品</span>
+        <span class="pill" data-ins-ja="化粧品コーナーです。ご案内します。">化粧品</span>
+        <span class="pill" data-ins-ja="家電コーナーです。ご案内します。">家電</span>
+        <span class="pill" data-ins-ja="文具コーナーです。ご案内します。">文具</span>
+        <span class="pill" data-ins-ja="医薬品コーナーです。ご案内します。">医薬品</span>
+        <span class="pill" data-ins-ja="冷凍食品コーナーです。ご案内します。">冷凍食品</span>
+        <span class="pill" data-ins-ja="お菓子コーナーです。ご案内します。">お菓子</span>
+        <span class="pill" data-ins-ja="酒コーナーです。ご案内します。">酒</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="row">
+      <div class="small"><strong>出力</strong>（JP理解／EN返信／確認質問）</div>
+      <div style="flex:1"></div>
+      <button id="btnClearAll" class="secondary">🧹 入力と出力をクリア</button>
+    </div>
+    <div class="out" id="output" style="margin-top:10px;"></div>
+  </div>
+
+<script>
+  // ---------------------------
+  // iPhone Dictation Hint
+  // ---------------------------
+  function attachDictationHint(btn, textareaId) {
+    btn.addEventListener("click", () => {
+      const ta = document.getElementById(textareaId);
+      ta.focus();
+      alert("iPhoneの場合：キーボードのマイク（音声入力）で入力してください。");
+    });
+  }
+  attachDictationHint(document.getElementById("btnEnMic"), "customerEn");
+  attachDictationHint(document.getElementById("btnJaMic"), "staffJa");
+
+  // ---------------------------
+  // TTS (English)
+  // ---------------------------
+  function speakEnglish(text) {
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch (e) {
+      alert("読み上げが使えませんでした。");
+    }
+  }
+
+  document.getElementById("btnSpeak").addEventListener("click", () => {
+    const out = document.getElementById("output").innerText || "";
+    // Prefer speaking the EN Reply part
+    const m = out.match(/EN Reply:\s*([\s\S]*?)\n\s*Next Question:/i);
+    const toSpeak = m ? m[1].trim() : out.trim();
+    if (toSpeak) speakEnglish(toSpeak);
+  });
+
+  // ---------------------------
+  // UI Helpers
+  // ---------------------------
+  function setOutput(text) { document.getElementById("output").textContent = text; }
+  function getVal(id) { return (document.getElementById(id).value || "").trim(); }
+
+  function insertAtEnd(id, text) {
+    const ta = document.getElementById(id);
+    ta.value = (ta.value ? ta.value + " " : "") + text;
+    ta.focus();
+  }
+
+  document.querySelectorAll("[data-ins]").forEach(el => {
+    el.addEventListener("click", () => insertAtEnd("customerEn", el.getAttribute("data-ins")));
+  });
+
+  document.querySelectorAll("[data-ins-ja]").forEach(el => {
+    el.addEventListener("click", () => insertAtEnd("staffJa", el.getAttribute("data-ins-ja")));
+  });
+
+  document.getElementById("btnClearAll").addEventListener("click", () => {
+    document.getElementById("customerEn").value = "";
+    document.getElementById("staffJa").value = "";
+    setOutput("");
+  });
+
+  document.getElementById("btnClearKey").addEventListener("click", () => {
+    document.getElementById("apiKey").value = "";
+  });
+
+  // ---------------------------
+  // Store Context (fixed)
+  // ---------------------------
+  const SECTIONS = [
+    { ja: "飲料", en: "Beverages section" },
+    { ja: "食品", en: "Food section" },
+    { ja: "日用品", en: "Daily necessities section" },
+    { ja: "化粧品", en: "Cosmetics section" },
+    { ja: "家電", en: "Electronics section" },
+    { ja: "文具", en: "Stationery section" },
+    { ja: "医薬品", en: "Pharmacy section" },
+    { ja: "冷凍食品", en: "Frozen food section" },
+    { ja: "お菓子", en: "Snacks section" },
+    { ja: "酒", en: "Alcohol section" },
+  ];
+
+  const STORE_CONTEXT = `
+You are a professional retail interpreter for a store in Japan.
+The store uses "sections" for guidance (not aisles). Use exactly these section names when relevant:
+${SECTIONS.map(s => `- ${s.ja}: ${s.en}`).join("\n")}
+
+Payment:
+- Credit card is accepted. If asked about payment, say: "You can pay by credit card." and "Please pay at the cashier."
+
+Safety / risk rules (must follow):
+- NEVER confirm stock / price / return conditions as facts.
+  If the customer asks "Do you have it?" use "I’ll check the stock for you."
+- Keep English replies short (2–4 bullet lines), polite, and actionable.
+- End with ONE clarification question in English.
+- If the staff Japanese includes a section name (e.g., 日用品コーナー), convert it to the correct English section name above.
+  `.trim();
+
+  // ---------------------------
+  // Prompt builder
+  // ---------------------------
+  function buildPrompt({ customerEn, staffJa, mode }) {
+    if (mode === "understand") {
+      return `
+${STORE_CONTEXT}
+
+Task:
+1) Provide staff-facing Japanese understanding: translate and summarize customer intent in 1–2 lines.
+2) Provide a short, polite English reply (2–4 bullet lines) appropriate for store staff.
+3) End with ONE clarification question in English.
+
+Customer (EN):
+${customerEn}
+
+Output format (exactly):
+JP Understanding:
+- ...
+EN Reply:
+- ...
+Next Question:
+- ...
+      `.trim();
+    }
+
+    // mode === "reply"
+    return `
+${STORE_CONTEXT}
+
+Task:
+Convert the staff's Japanese response into a customer-facing English reply.
+
+Staff (JA):
+${staffJa}
+
+Output format (exactly):
+EN Reply:
+- ...
+Next Question:
+- ...
+    `.trim();
+  }
+
+  // ---------------------------
+  // OpenAI API Call (Chat Completions)
+  // ---------------------------
+  async function callOpenAI(apiKey, prompt) {
+    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        // PoC: small/cheap model is fine. Adjust as you like.
+        model: "gpt-4.1-mini",
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: "Follow the user's instructions exactly. Keep replies concise and formatted as requested." },
+          { role: "user", content: prompt }
+        ]
+      })
+    });
+
+    if (!resp.ok) {
+      const t = await resp.text();
+      throw new Error(`API error: ${resp.status}\n${t}`);
+    }
+    const data = await resp.json();
+    return (data.choices?.[0]?.message?.content || "").trim();
+  }
+
+  // ---------------------------
+  // Buttons
+  // ---------------------------
+  document.getElementById("btnRun1").addEventListener("click", async () => {
+    const apiKey = getVal("apiKey");
+    const customerEn = getVal("customerEn");
+    if (!apiKey) return alert("APIキーを入れてください（PoC用）。");
+    if (!customerEn) return alert("Customer (English) を入力してください。");
+
+    setOutput("Generating...");
+    try {
+      const prompt = buildPrompt({ customerEn, mode: "understand" });
+      const out = await callOpenAI(apiKey, prompt);
+      setOutput(out);
+    } catch (e) {
+      setOutput(String(e));
+    }
+  });
+
+  document.getElementById("btnRun2").addEventListener("click", async () => {
+    const apiKey = getVal("apiKey");
+    const staffJa = getVal("staffJa");
+    if (!apiKey) return alert("APIキーを入れてください（PoC用）。");
+    if (!staffJa) return alert("Staff (Japanese) を入力してください。");
+
+    setOutput("Generating...");
+    try {
+      const prompt = buildPrompt({ staffJa, mode: "reply" });
+      const out = await callOpenAI(apiKey, prompt);
+      setOutput(out);
+
+      // auto speak only EN Reply
+      const m = out.match(/EN Reply:\s*([\s\S]*?)\n\s*Next Question:/i);
+      const toSpeak = m ? m[1].trim() : out.trim();
+      if (toSpeak) speakEnglish(toSpeak);
+    } catch (e) {
+      setOutput(String(e));
+    }
+  });
+</script>
+</body>
+</html>
